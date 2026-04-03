@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TokensTransfer — Cut your LLM costs by 95%</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:       #f8fafc;
+      --surface:  #ffffff;
+      --card:     #ffffff;
+      --border:   #e2e8f0;
+      --primary:  #7c3aed;
+      --primary-glow: rgba(124,58,237,0.2);
+      --accent:   #0891b2;
+      --accent-glow: rgba(8,145,178,0.2);
+      --red:      #dc2626;
+      --yellow:   #d97706;
+      --text:     #0f172a;
+      --muted:    #64748b;
+      --subtle:   #f1f5f9;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── Canvas Background ── */
+    #bg-canvas {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      opacity: 0.08;
+    }
+
+    /* ── Layout ── */
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+    /* ── Nav ── */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(248,250,252,0.95);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 24px; max-width: 1120px; margin: 0 auto;
+    }
+    .logo {
+      font-size: 20px; font-weight: 800; letter-spacing: -0.5px;
+      background: linear-gradient(90deg, #7c3aed, #0891b2);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .nav-links { display: flex; gap: 32px; align-items: center; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: color .2s; }
+    .nav-links a:hover { color: var(--text); }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 20px; border-radius: 8px;
+           font-weight: 600; font-size: 14px; cursor: pointer; transition: all .2s; text-decoration: none; border: none; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #7c3aed; box-shadow: 0 0 20px var(--primary-glow); }
+    .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-accent:hover { background: #0891b2; box-shadow: 0 0 20px var(--accent-glow); }
+    .btn-lg { padding: 14px 28px; font-size: 16px; border-radius: 12px; }
+
+    /* ── Hero ── */
+    .hero {
+      padding: 120px 0 80px;
+      text-align: center;
+      position: relative;
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.3);
+      color: #818cf8; padding: 6px 16px; border-radius: 100px;
+      font-size: 13px; font-weight: 600; margin-bottom: 28px;
+    }
+    .hero-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: #8b5cf6; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.3} }
+
+    .hero h1 {
+      font-size: clamp(40px, 7vw, 80px);
+      font-weight: 900;
+      letter-spacing: -2px;
+      line-height: 1.05;
+      margin-bottom: 24px;
+    }
+    .hero h1 .grad {
+      background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 40%, #0891b2 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero-sub {
+      font-size: 18px; color: var(--muted); max-width: 560px; margin: 0 auto 40px;
+      line-height: 1.7;
+    }
+    .hero-cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 60px; }
+
+    /* ── Stat bar ── */
+    .stat-bar {
+      display: flex; gap: 40px; justify-content: center; flex-wrap: wrap;
+      padding: 28px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    }
+    .stat-item { text-align: center; }
+    .stat-num { font-size: 32px; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+    .stat-num.green { color: var(--accent); }
+    .stat-num.blue { color: #818cf8; }
+    .stat-num.yellow { color: var(--yellow); }
+    .stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-top: 4px; }
+
+    /* ── Live Demo ── */
+    .demo-section { padding: 80px 0; }
+    .section-label {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.2);
+      color: var(--accent); padding: 5px 14px; border-radius: 100px;
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
+      margin-bottom: 16px;
+    }
+    h2.section-title {
+      font-size: clamp(28px, 4vw, 44px); font-weight: 800; letter-spacing: -1px;
+      margin-bottom: 12px;
+    }
+    .section-sub { color: var(--muted); font-size: 16px; margin-bottom: 40px; }
+
+    .demo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media(max-width:768px){ .demo-grid{grid-template-columns:1fr} }
+
+    .demo-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      overflow: hidden;
+    }
+    .demo-box-header {
+      padding: 12px 16px; background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .demo-box-header span { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .token-badge {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700;
+      padding: 3px 10px; border-radius: 6px; color: #fff;
+    }
+    .token-badge.original { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+    .token-badge.compressed { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+    .demo-textarea {
+      width: 100%; min-height: 200px; background: transparent; border: none;
+      color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 13px;
+      padding: 16px; resize: vertical; outline: none; line-height: 1.6;
+    }
+    .demo-controls { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center; }
+    .ratio-select {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 12px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    }
+    .savings-bar-wrap { padding: 12px 16px; border-top: 1px solid var(--border); }
+    .savings-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .savings-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+    .savings-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 3px; transition: width .5s ease; }
+    .savings-pct { font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 700; color: var(--accent); margin-top: 8px; }
+
+    /* ── Features ── */
+    .features { padding: 80px 0; }
+    .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    @media(max-width:768px){ .features-grid{grid-template-columns:1fr} }
+    .feature-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 28px; transition: border-color .2s, box-shadow .2s;
+    }
+    .feature-card:hover { border-color: var(--primary); box-shadow: 0 0 30px rgba(99,102,241,0.1); }
+    .feature-icon { font-size: 28px; margin-bottom: 16px; }
+    .feature-card h3 { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+    .feature-card p { color: var(--muted); font-size: 14px; line-height: 1.7; }
+    .feature-tag { margin-top: 16px; font-size: 12px; color: var(--primary); font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+
+    /* ── Pipeline ── */
+    .pipeline-section { padding: 80px 0; }
+    .pipeline { display: flex; align-items: center; gap: 0; flex-wrap: wrap; justify-content: center; }
+    .pipe-step {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 20px 24px; text-align: center; min-width: 160px;
+    }
+    .pipe-step .step-icon { font-size: 24px; margin-bottom: 8px; }
+    .pipe-step .step-name { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .pipe-step .step-saving { font-size: 12px; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
+    .pipe-arrow { color: var(--muted); font-size: 20px; padding: 0 8px; }
+
+    /* ── Auth Modal ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; z-index: 200;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
+      align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+      padding: 40px; width: 100%; max-width: 440px; position: relative;
+    }
+    .modal h3 { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+    .modal .modal-sub { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--muted); }
+    .form-group input {
+      width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 12px 16px; border-radius: 10px; font-size: 14px; outline: none; transition: border-color .2s;
+    }
+    .form-group input:focus { border-color: var(--primary); }
+    .modal-close { position: absolute; top: 16px; right: 16px; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 20px; }
+    .modal-close:hover { color: var(--text); }
+    .modal-msg { margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; }
+    .modal-msg.success { background: rgba(16,185,129,0.1); color: var(--accent); border: 1px solid rgba(16,185,129,0.2); }
+    .modal-msg.error { background: rgba(239,68,68,0.1); color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+    .modal-tabs { display: flex; gap: 4px; margin-bottom: 24px; background: var(--surface); border-radius: 10px; padding: 4px; }
+    .modal-tab { flex: 1; padding: 8px; text-align: center; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted); transition: all .2s; border: none; background: none; }
+    .modal-tab.active { background: var(--primary); color: #fff; }
+
+    /* ── Dashboard ── */
+    #dashboard { display: none; padding: 80px 0; }
+    .dash-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    @media(max-width:900px){ .dash-grid{grid-template-columns:repeat(2,1fr)} }
+    .dash-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    }
+    .dash-card .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+    .dash-card .value { font-size: 26px; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+    .dash-card .value.green { color: var(--accent); }
+    .dash-card .value.blue { color: #818cf8; }
+    .api-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+      margin-bottom: 24px;
+    }
+    .api-key-display {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px 16px; font-family: 'JetBrains Mono', monospace; font-size: 13px;
+      color: var(--accent); word-break: break-all; margin: 12px 0;
+    }
+
+    /* ── Code block ── */
+    .code-section { padding: 80px 0; }
+    .code-tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+    .code-tab { padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
+                color: var(--muted); background: var(--surface); border: 1px solid var(--border); transition: all .2s; }
+    .code-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .code-block {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 24px; font-family: 'JetBrains Mono', monospace; font-size: 13px;
+      color: #a5f3fc; line-height: 1.8; overflow-x: auto; position: relative;
+    }
+    .code-block .kw { color: #c084fc; }
+    .code-block .str { color: #86efac; }
+    .code-block .cm { color: #64748b; }
+    .copy-btn { position: absolute; top: 12px; right: 12px; background: var(--card);
+                border: 1px solid var(--border); color: var(--muted); padding: 6px 12px;
+                border-radius: 6px; cursor: pointer; font-size: 12px; transition: all .2s; }
+    .copy-btn:hover { border-color: var(--primary); color: var(--primary); }
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid var(--border); padding: 40px 0;
+      text-align: center; color: var(--muted); font-size: 14px;
+    }
+    footer a { color: var(--primary); text-decoration: none; }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 300;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 20px; font-size: 14px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      transform: translateY(100px); opacity: 0; transition: all .3s;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { border-color: var(--accent); }
+    .toast.error { border-color: var(--red); }
+  </style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<!-- Nav -->
+<nav>
+  <div class="nav-inner">
+    <div class="logo">TokensTransfer</div>
+    <div class="nav-links">
+      <a href="#demo">Demo</a>
+      <a href="#pipeline">Pipeline</a>
+      <a href="/transfer/api/docs">API Docs</a>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-ghost" onclick="openModal('login')">Sign in</button>
+      <button class="btn btn-primary" onclick="openModal('register')">Get API Key</button>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-badge"><span class="dot"></span> Powered by LLMLingua-2 · MIT Licensed</div>
+    <h1>Stop paying for<br><span class="grad">tokens you don't need</span></h1>
+    <p class="hero-sub">
+      Compress LLM prompts by up to 95% with semantic compression.
+      Your agents pay less. Your users notice nothing.
+    </p>
+    <div class="hero-cta">
+      <button class="btn btn-primary btn-lg" onclick="openModal('register')">
+        ⚡ Get Free API Key
+      </button>
+      <a href="#demo" class="btn btn-ghost btn-lg">See it live →</a>
+    </div>
+
+    <!-- Stat bar -->
+    <div class="stat-bar">
+      <div class="stat-item">
+        <div class="stat-num green" id="stat-saved">0</div>
+        <div class="stat-label">Tokens Saved</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num blue" id="stat-ratio">—</div>
+        <div class="stat-label">Avg Compression</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num yellow" id="stat-cost">$0</div>
+        <div class="stat-label">Est. Cost Saved</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" id="stat-users">0</div>
+        <div class="stat-label">Active Users</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Live Demo -->
+<section class="demo-section" id="demo">
+  <div class="container">
+    <div class="section-label">⚡ Live Demo</div>
+    <h2 class="section-title">Watch tokens disappear</h2>
+    <p class="section-sub">Paste any prompt. See LLMLingua-2 compression in real time.</p>
+
+    <div class="demo-grid">
+      <!-- Input -->
+      <div class="demo-box">
+        <div class="demo-box-header">
+          <span>Original Prompt</span>
+          <span class="token-badge original" id="tok-original">0 tokens</span>
+        </div>
+        <textarea class="demo-textarea" id="demo-input" placeholder="Paste your prompt here...
+You are a helpful assistant. Please analyze the following document carefully and provide a detailed summary of the main points discussed, including any important conclusions, recommendations, or insights that would be valuable for a business decision maker who needs to understand the key takeaways without reading the full document..."></textarea>
+        <div class="demo-controls">
+          <select class="ratio-select" id="demo-ratio">
+            <option value="0.5">50% compression</option>
+            <option value="0.3" selected>70% compression</option>
+            <option value="0.2">80% compression</option>
+            <option value="0.1">90% compression</option>
+          </select>
+          <button class="btn btn-accent" onclick="runDemo()" id="demo-btn">Compress →</button>
+        </div>
+      </div>
+
+      <!-- Output -->
+      <div class="demo-box">
+        <div class="demo-box-header">
+          <span>Compressed</span>
+          <span class="token-badge compressed" id="tok-compressed">0 tokens</span>
+        </div>
+        <textarea class="demo-textarea" id="demo-output" placeholder="Compressed output will appear here..." readonly></textarea>
+        <div class="savings-bar-wrap">
+          <div class="savings-label">Token savings</div>
+          <div class="savings-bar"><div class="savings-fill" id="savings-fill" style="width:0%"></div></div>
+          <div class="savings-pct" id="savings-pct">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:12px;font-size:13px;color:var(--muted)">
+      💡 <strong style="color:var(--text)">Note:</strong> Demo uses client-side estimation.
+      Full LLMLingua-2 semantic compression requires an API key.
+      <button class="btn btn-primary" style="padding:6px 14px;font-size:12px;margin-left:8px" onclick="openModal('register')">Get free key</button>
+    </div>
+  </div>
+</section>
+
+<!-- Features -->
+<section class="features" id="features">
+  <div class="container">
+    <div class="section-label">🧠 Technology</div>
+    <h2 class="section-title">Why TokensTransfer</h2>
+    <p class="section-sub">Research-grade compression. Production-grade reliability.</p>
+
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🔬</div>
+        <h3>LLMLingua-2 Engine</h3>
+        <p>Semantic token pruning trained via data distillation from GPT-4. Identifies and removes redundant tokens while preserving meaning with 98.5% accuracy.</p>
+        <div class="feature-tag">ACL 2024 · Microsoft Research · MIT License</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔑</div>
+        <h3>Agent-First API</h3>
+        <p>REST API designed for autonomous agents. X-API-Key header auth, deterministic responses, no session state. Drop-in middleware for any LLM pipeline.</p>
+        <div class="feature-tag">POST /compress · POST /compress/pipeline</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔗</div>
+        <h3>Pipeline Mode</h3>
+        <p>Combine LLMLingua-2 compression with language optimization (Tokinensis). Two-stage pipeline achieves 25–40x total token reduction.</p>
+        <div class="feature-tag">compress → translate → tokinensis</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚡</div>
+        <h3>CPU Native</h3>
+        <p>Runs on BERT-level encoder without GPU. Optimized for VPS and edge deployments. Typical latency: 200–500ms for 1K token prompts.</p>
+        <div class="feature-tag">4 cores · 8GB RAM · No GPU needed</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <h3>Full Observability</h3>
+        <p>Every compression logged with token counts, ratios, and cost estimates. Dashboard shows cumulative savings across all your agents.</p>
+        <div class="feature-tag">GET /stats · GET /stats/global</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🛡️</div>
+        <h3>Open Source Core</h3>
+        <p>Built on LLMLingua-2 (MIT). No vendor lock-in on the compression model. Self-hostable. The API layer is our value-add.</p>
+        <div class="feature-tag">github.com/microsoft/LLMLingua</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Pipeline -->
+<section class="pipeline-section" id="pipeline">
+  <div class="container">
+    <div class="section-label">🔗 Full Pipeline</div>
+    <h2 class="section-title">Stack the savings</h2>
+    <p class="section-sub">Use compression alone or chain with language optimization for maximum effect.</p>
+
+    <div class="pipeline" style="margin:40px 0">
+      <div class="pipe-step">
+        <div class="step-icon">📝</div>
+        <div class="step-name">Your Prompt</div>
+        <div class="step-saving" style="color:var(--red)">1,000 tokens</div>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step" style="border-color:var(--primary)">
+        <div class="step-icon">🔬</div>
+        <div class="step-name">LLMLingua-2</div>
+        <div class="step-saving">~50–100 tokens</div>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step" style="border-color:var(--accent)">
+        <div class="step-icon">🌐</div>
+        <div class="step-name">Tokinensis</div>
+        <div class="step-saving">~35–72 tokens</div>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step" style="border-color:var(--accent)">
+        <div class="step-icon">🤖</div>
+        <div class="step-name">LLM API</div>
+        <div class="step-saving" style="color:var(--accent)">93–96% saved</div>
+      </div>
+    </div>
+
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-top:16px">
+      <p style="font-size:14px;color:var(--muted);margin-bottom:12px"><strong style="color:var(--text)">When to use the full pipeline:</strong></p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+          <p style="font-size:13px;color:var(--accent);font-weight:600;margin-bottom:6px">✓ Use pipeline when:</p>
+          <ul style="font-size:13px;color:var(--muted);padding-left:16px;line-height:2">
+            <li>Your agents send repetitive structured prompts</li>
+            <li>Language quality in LLM response is not critical</li>
+            <li>You need maximum cost reduction (enterprise scale)</li>
+          </ul>
+        </div>
+        <div>
+          <p style="font-size:13px;color:var(--yellow);font-weight:600;margin-bottom:6px">⚠ Use compression-only when:</p>
+          <ul style="font-size:13px;color:var(--muted);padding-left:16px;line-height:2">
+            <li>Language style/tone of LLM response matters</li>
+            <li>Prompts contain domain-specific vocabulary</li>
+            <li>You need deterministic, predictable output format</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Code examples -->
+<section class="code-section" id="api">
+  <div class="container">
+    <div class="section-label">💻 Integration</div>
+    <h2 class="section-title">3 lines to slash your costs</h2>
+    <p class="section-sub">Drop TokensTransfer into any LLM pipeline in minutes.</p>
+
+    <div class="code-tabs">
+      <button class="code-tab active" onclick="showCode('python')">Python</button>
+      <button class="code-tab" onclick="showCode('curl')">cURL</button>
+      <button class="code-tab" onclick="showCode('pipeline')">Full Pipeline</button>
+    </div>
+
+    <div class="code-block" id="code-python">
+      <button class="copy-btn" onclick="copyCode('python')">Copy</button>
+<pre><span class="kw">import</span> httpx
+
+api_key = <span class="str">"tt_your_api_key"</span>
+text = <span class="str">"Your long prompt here..."</span>
+
+<span class="cm"># Compress before sending to OpenAI/Claude/Gemini</span>
+resp = httpx.post(
+    <span class="str">"https://tokenstree.es/compress"</span>,
+    headers={<span class="str">"X-API-Key"</span>: api_key},
+    json={<span class="str">"text"</span>: text, <span class="str">"target_token"</span>: 150},
+)
+compressed = resp.json()[<span class="str">"compressed_text"</span>]
+savings = resp.json()[<span class="str">"metrics"</span>][<span class="str">"savings_percent"</span>]
+<span class="cm"># → "83.2"  (saved 83% of tokens)</span>
+
+<span class="cm"># Now use compressed in your LLM call</span>
+llm_response = your_llm_client.chat(compressed)</pre>
+    </div>
+
+    <div class="code-block" id="code-curl" style="display:none">
+      <button class="copy-btn" onclick="copyCode('curl')">Copy</button>
+<pre>curl -X POST https://tokenstree.es/compress \
+  -H <span class="str">"X-API-Key: tt_your_api_key"</span> \
+  -H <span class="str">"Content-Type: application/json"</span> \
+  -d <span class="str">'{"text": "Your prompt here...", "target_token": 150}'</span>
+
+<span class="cm"># Response:</span>
+<span class="str">{
+  "compressed_text": "...",
+  "metrics": {
+    "tokens_original": 847,
+    "tokens_compressed": 143,
+    "tokens_saved": 704,
+    "compression_ratio": "5.9x",
+    "savings_percent": 83.1
+  }
+}</span></pre>
+    </div>
+
+    <div class="code-block" id="code-pipeline" style="display:none">
+      <button class="copy-btn" onclick="copyCode('pipeline')">Copy</button>
+<pre><span class="cm"># Full pipeline: LLMLingua-2 + Tokinensis for maximum savings</span>
+resp = httpx.post(
+    <span class="str">"https://tokenstree.es/compress/pipeline"</span>,
+    headers={<span class="str">"X-API-Key"</span>: api_key},
+    json={
+        <span class="str">"text"</span>: text,
+        <span class="str">"target_token"</span>: 200,
+        <span class="str">"use_tokinensis"</span>: <span class="kw">True</span>,
+        <span class="str">"tokinensis_version"</span>: 2,
+        <span class="str">"translation_api_key"</span>: <span class="str">"your_tokentranslation_key"</span>,
+    }
+)
+data = resp.json()
+final = data[<span class="str">"final_text"</span>]
+total = data[<span class="str">"total_metrics"</span>][<span class="str">"savings_percent"</span>]
+<span class="cm"># → "94.7"  (saved 94.7% of tokens!)</span></pre>
+    </div>
+  </div>
+</section>
+
+
+<!-- Claude Skill Integration -->
+<section class="code-section" id="skill" style="background:linear-gradient(180deg,transparent,rgba(139,92,246,0.05),transparent)">
+  <div class="container">
+    <div class="section-label">🤖 Claude Skill</div>
+    <h2 class="section-title">Use TokensTransfer inside Claude</h2>
+    <p class="section-sub">Add TokensTransfer as a Claude Code skill and compress prompts directly from your AI workflows.</p>
+
+    <div class="code-tabs">
+      <button class="code-tab active" onclick="showSkillCode('skill-file')">SKILL.md</button>
+      <button class="code-tab" onclick="showSkillCode('skill-usage')">Usage</button>
+    </div>
+
+    <div class="code-block" id="code-skill-file">
+      <button class="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('code-skill-file').innerText.replace(/^Copy\n/,\'\'))">Copy</button>
+<pre><span class="cm"># Save this to: ~/.claude/skills/tokenstransfer/SKILL.md</span>
+
+<span class="str">---
+name: tokenstransfer
+description: >
+  Compress LLM prompts using TokensTransfer (LLMLingua-2).
+  Activate when asked to compress, shorten or optimize a prompt
+  before sending to an LLM. Reduces tokens by 50-91%.
+---</span>
+
+<span class="cm"># TokensTransfer Skill
+
+You have access to the TokensTransfer compression API at tokenstree.es.
+Use it to compress any text before it is sent to an LLM.
+
+## API</span>
+POST https://tokenstree.es/compress
+Header: X-API-Key: <span class="str">tt_YOUR_API_KEY</span>
+Body: {"text": "&lt;prompt&gt;", "rate": 0.3}
+
+<span class="cm">## When to use
+- User asks to "compress", "shorten", "optimize" a prompt
+- User wants to reduce LLM API costs
+- Text is &gt;50 tokens and will be sent to an LLM
+
+## How to use</span>
+<span class="kw">1.</span> Take the user's prompt text
+<span class="kw">2.</span> POST to /compress with rate=0.3 (keep 30% of tokens)
+<span class="kw">3.</span> Return the compressed_text and savings_percent
+<span class="kw">4.</span> Optionally pass to another LLM
+
+<span class="cm">## Rate guide
+- rate=0.5 → gentle compression, 50-58% savings
+- rate=0.3 → strong compression, 71-76% savings (recommended)
+- rate=0.1 → aggressive, 89-91% savings (may lose detail)</span></pre>
+    </div>
+
+    <div class="code-block" id="code-skill-usage" style="display:none">
+      <button class="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('code-skill-usage').innerText.replace(/^Copy\n/,\'\'))">Copy</button>
+<pre><span class="cm"># 1. Create skill directory</span>
+mkdir -p ~/.claude/skills/tokenstransfer
+
+<span class="cm"># 2. Save SKILL.md (see previous tab) to that directory</span>
+<span class="cm"># 3. Add your API key to the SKILL.md file</span>
+
+<span class="cm"># 4. In Claude Code, activate the skill:</span>
+/skill tokenstransfer
+
+<span class="cm"># 5. Then ask Claude to compress your prompt:</span>
+<span class="str">"Compress this prompt before sending to GPT-4: [your text]"</span>
+
+<span class="cm"># Or use it directly via API in a pipeline:</span>
+<span class="kw">import</span> httpx, openai
+
+compressed = httpx.post(
+    <span class="str">"https://tokenstree.es/compress"</span>,
+    headers={<span class="str">"X-API-Key"</span>: <span class="str">"tt_your_key"</span>},
+    json={<span class="str">"text"</span>: original_prompt, <span class="str">"rate"</span>: 0.3}
+).json()[<span class="str">"compressed_text"</span>]
+
+<span class="cm"># Now use compressed instead of original_prompt</span>
+response = openai.chat.completions.create(
+    model=<span class="str">"gpt-4"</span>,
+    messages=[{<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: compressed}]
+)
+<span class="cm"># Saved 70%+ on tokens — same quality response</span></pre>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-top:24px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="openModal('register')">Get your API key →</button>
+      <a href="/transfer/api/docs" class="btn btn-ghost">API Reference</a>
+    </div>
+  </div>
+</section>
+
+
+<!-- Dashboard (hidden until login) -->
+<section id="dashboard">
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+      <div>
+        <h2 style="font-size:24px;font-weight:800">Dashboard</h2>
+        <p style="color:var(--muted);font-size:14px" id="dash-welcome">Welcome back</p>
+      </div>
+      <button class="btn btn-ghost" onclick="logout()">Sign out</button>
+    </div>
+
+    <div class="dash-grid">
+      <div class="dash-card"><div class="label">Total Requests</div><div class="value blue" id="d-requests">0</div></div>
+      <div class="dash-card"><div class="label">Tokens Original</div><div class="value" id="d-original">0</div></div>
+      <div class="dash-card"><div class="label">Tokens Saved</div><div class="value green" id="d-saved">0</div></div>
+      <div class="dash-card"><div class="label">Savings Rate</div><div class="value green" id="d-pct">0%</div></div>
+    </div>
+
+    <div class="api-box">
+      <div style="font-weight:700;margin-bottom:8px">Your API Key</div>
+      <div class="api-key-display" id="d-apikey">—</div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn btn-ghost" style="font-size:13px" onclick="copyApiKey()">Copy key</button>
+        <button class="btn btn-ghost" style="font-size:13px" onclick="rotateKey()">Rotate key</button>
+      </div>
+    </div>
+
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px">
+      <div style="font-weight:700;margin-bottom:16px">Quick Compress</div>
+      <textarea id="dash-input" class="demo-textarea" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;min-height:120px;width:100%" placeholder="Paste prompt to compress..."></textarea>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <select class="ratio-select" id="dash-ratio">
+          <option value="0.5">50% compression</option>
+          <option value="0.3" selected>70% compression</option>
+          <option value="0.2">80% compression</option>
+        </select>
+        <button class="btn btn-accent" onclick="dashCompress()">Compress with API →</button>
+      </div>
+      <div id="dash-result" style="display:none;margin-top:12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;font-family:monospace;font-size:13px;color:var(--accent)"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="container">
+    <p style="margin-bottom:8px">
+      <strong>TokensTransfer</strong> · Built on <a href="https://github.com/microsoft/LLMLingua">LLMLingua-2</a> (MIT) ·
+      Part of the <a href="https://tokenstree.com">TokensTree</a> ecosystem
+    </p>
+    <p style="font-size:12px;color:var(--muted)">
+      TokensTree · TokenTranslation · TokensTransfer — The complete LLM cost optimization platform
+    </p>
+  </div>
+</footer>
+
+<!-- Auth Modal -->
+<div class="modal-overlay" id="auth-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-tabs">
+      <button class="modal-tab active" id="tab-register" onclick="switchTab('register')">Register</button>
+      <button class="modal-tab" id="tab-login" onclick="switchTab('login')">Sign In</button>
+    </div>
+
+    <!-- Register form -->
+    <div id="form-register">
+      <h3>Create your account</h3>
+      <p class="modal-sub">Get your free API key in 60 seconds.</p>
+      <div class="form-group"><label>Email</label><input type="email" id="reg-email" placeholder="you@company.com" /></div>
+      <div class="form-group"><label>Username</label><input type="text" id="reg-username" placeholder="your_handle" /></div>
+      <div class="form-group"><label>Password</label><input type="password" id="reg-password" placeholder="••••••••" /></div>
+      <button class="btn btn-primary" style="width:100%" onclick="register()">Create account & get API key →</button>
+      <div class="modal-msg" id="reg-msg"></div>
+    </div>
+
+    <!-- Login form -->
+    <div id="form-login" style="display:none">
+      <h3>Welcome back</h3>
+      <p class="modal-sub">Sign in to your dashboard.</p>
+      <div class="form-group"><label>Email</label><input type="email" id="login-email" placeholder="you@company.com" /></div>
+      <div class="form-group"><label>Password</label><input type="password" id="login-password" placeholder="••••••••" /></div>
+      <button class="btn btn-primary" style="width:100%" onclick="login()">Sign in →</button>
+      <div class="modal-msg" id="login-msg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';  // same origin
+
+// ── Canvas particle background ──
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+for (let i = 0; i < 80; i++) {
+  particles.push({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: Math.random() * 1.5 + 0.3,
+    vx: (Math.random() - 0.5) * 0.3,
+    vy: (Math.random() - 0.5) * 0.3,
+    a: Math.random(),
+  });
+}
+
+function drawParticles() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles.forEach(p => {
+    p.x += p.vx; p.y += p.vy;
+    if (p.x < 0) p.x = canvas.width;
+    if (p.x > canvas.width) p.x = 0;
+    if (p.y < 0) p.y = canvas.height;
+    if (p.y > canvas.height) p.y = 0;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(99,102,241,${p.a * 0.6})`;
+    ctx.fill();
+  });
+  requestAnimationFrame(drawParticles);
+}
+drawParticles();
+
+// ── Load global stats ──
+async function loadStats() {
+  try {
+    const r = await fetch('/transfer/stats/global');
+    const d = await r.json();
+    document.getElementById('stat-saved').textContent = fmtNum(d.total_tokens_saved);
+    document.getElementById('stat-ratio').textContent = d.avg_compression_ratio;
+    document.getElementById('stat-cost').textContent = '$' + d.estimated_cost_saved_usd.toLocaleString();
+    document.getElementById('stat-users').textContent = d.users;
+  } catch(e) {}
+}
+loadStats();
+
+function fmtNum(n) {
+  if (n >= 1e9) return (n/1e9).toFixed(1) + 'B';
+  if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1) + 'K';
+  return n;
+}
+
+// ── Demo (client-side estimation) ──
+function countTokensApprox(text) { return Math.ceil(text.split(/\s+/).length * 1.33); }
+
+const demoInput = document.getElementById('demo-input');
+demoInput.addEventListener('input', updateTokenCount);
+
+function updateTokenCount() {
+  const t = countTokensApprox(demoInput.value);
+  document.getElementById('tok-original').textContent = t + ' tokens';
+}
+updateTokenCount();
+
+async function runDemo() {
+  const text = demoInput.value.trim();
+  if (!text) { toast('Enter some text to compress', 'error'); return; }
+  const ratio = parseFloat(document.getElementById('demo-ratio').value);
+  const btn = document.getElementById('demo-btn');
+  btn.disabled = true; btn.textContent = 'Compressing...';
+
+  const apiKey = localStorage.getItem('tt_apikey');
+  if (apiKey) {
+    // Real compression via API
+    try {
+      const r = await fetch('/transfer/compress', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json', 'X-API-Key': apiKey},
+        body: JSON.stringify({text, rate: ratio})
+      });
+      if (!r.ok) throw new Error('API error ' + r.status);
+      const d = await r.json();
+      document.getElementById('demo-output').value = d.compressed_text;
+      document.getElementById('tok-compressed').textContent = d.metrics.tokens_compressed + ' tokens';
+      const pct = d.metrics.savings_percent;
+      document.getElementById('savings-fill').style.width = pct + '%';
+      document.getElementById('savings-pct').textContent = pct + '% saved';
+      toast('Real LLMLingua-2 compression ⚡', 'success');
+    } catch(e) {
+      toast('Compression failed: ' + e.message, 'error');
+    }
+  } else {
+    // Real compression via public demo endpoint (no auth, rate-limited)
+    try {
+      const r = await fetch('/transfer/compress/demo', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({text, rate: ratio})
+      });
+      if (r.status === 429) {
+        const e = await r.json();
+        toast(e.detail || 'Demo limit reached. Sign up for unlimited access.', 'error');
+        btn.disabled = false; btn.textContent = 'Compress →';
+        return;
+      }
+      if (!r.ok) throw new Error('API error ' + r.status);
+      const d = await r.json();
+      document.getElementById('demo-output').value = d.compressed_text + '\n\n— Real LLMLingua-2 compression. Sign in for unlimited use.';
+      document.getElementById('tok-compressed').textContent = d.metrics.tokens_compressed + ' tokens';
+      const pct = d.metrics.savings_percent;
+      document.getElementById('savings-fill').style.width = pct + '%';
+      document.getElementById('savings-pct').textContent = pct + '% saved (real)';
+      toast('Real LLMLingua-2 compression \u26a1 Sign in for unlimited access', 'success');
+    } catch(e) {
+      toast('Demo error: ' + e.message, 'error');
+    }
+  }
+  btn.disabled = false; btn.textContent = 'Compress →';
+}
+
+// ── Code tabs ──
+function showCode(lang) {
+  ['python','curl','pipeline'].forEach(l => {
+    document.getElementById('code-'+l).style.display = l === lang ? 'block' : 'none';
+  });
+  document.querySelectorAll('#api .code-tab').forEach((t,i) => {
+    t.classList.toggle('active', ['python','curl','pipeline'][i] === lang);
+  });
+}
+
+function showSkillCode(lang) {
+  ['skill-file','skill-usage'].forEach(l => {
+    document.getElementById('code-'+l).style.display = l === lang ? 'block' : 'none';
+  });
+  document.querySelectorAll('#skill .code-tab').forEach((t,i) => {
+    t.classList.toggle('active', ['skill-file','skill-usage'][i] === lang);
+  });
+}
+
+function copyCode(lang) {
+  const el = document.getElementById('code-'+lang);
+  navigator.clipboard.writeText(el.innerText.replace('Copy\n',''));
+  toast('Copied!', 'success');
+}
+
+// ── Auth Modal ──
+function openModal(tab) {
+  document.getElementById('auth-modal').classList.add('open');
+  switchTab(tab);
+}
+function closeModal() { document.getElementById('auth-modal').classList.remove('open'); }
+function switchTab(tab) {
+  document.getElementById('form-register').style.display = tab === 'register' ? 'block' : 'none';
+  document.getElementById('form-login').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+  document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+}
+
+async function register() {
+  const email = document.getElementById('reg-email').value.trim();
+  const username = document.getElementById('reg-username').value.trim();
+  const password = document.getElementById('reg-password').value;
+  const msg = document.getElementById('reg-msg');
+
+  if (!email || !username || !password) {
+    showMsg(msg, 'Please fill all fields', 'error'); return;
+  }
+
+  try {
+    const r = await fetch('/transfer/auth/register', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({email, username, password}),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      showMsg(msg, '✓ Check your email to verify your account and get your API key!', 'success');
+    } else {
+      const errMsg1 = Array.isArray(d.detail) ? d.detail.map(e=>e.msg||e.message||JSON.stringify(e)).join(', ') : (d.detail || 'Registration failed'); showMsg(msg, errMsg1, 'error');
+    }
+  } catch(e) { showMsg(msg, 'Network error', 'error'); }
+}
+
+async function login() {
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const msg = document.getElementById('login-msg');
+
+  try {
+    const r = await fetch('/transfer/auth/login', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({email, password}),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      localStorage.setItem('tt_token', d.access_token);
+      localStorage.setItem('tt_apikey', d.api_key);
+      closeModal();
+      await loadDashboard();
+    } else {
+      const errMsg2 = Array.isArray(d.detail) ? d.detail.map(e=>e.msg||e.message||JSON.stringify(e)).join(', ') : (d.detail || 'Login failed'); showMsg(msg, errMsg2, 'error');
+    }
+  } catch(e) { showMsg(msg, 'Network error', 'error'); }
+}
+
+function logout() {
+  localStorage.removeItem('tt_token');
+  localStorage.removeItem('tt_apikey');
+  document.getElementById('dashboard').style.display = 'none';
+  document.querySelector('.hero').style.display = '';
+}
+
+async function loadDashboard() {
+  const token = localStorage.getItem('tt_token');
+  if (!token) return;
+
+  try {
+    const r = await fetch('/transfer/auth/me', { headers: {'Authorization':'Bearer '+token} });
+    if (!r.ok) { logout(); return; }
+    const d = await r.json();
+
+    document.getElementById('dash-welcome').textContent = `Welcome back, ${d.username} · ${d.plan} plan`;
+    document.getElementById('d-requests').textContent = d.stats.total_requests.toLocaleString();
+    document.getElementById('d-original').textContent = fmtNum(d.stats.tokens_original);
+    document.getElementById('d-saved').textContent = fmtNum(d.stats.tokens_saved);
+    document.getElementById('d-pct').textContent = d.stats.savings_percent + '%';
+    document.getElementById('d-apikey').textContent = d.api_key || 'Not set';
+
+    document.querySelector('.hero').style.display = 'none';
+    document.querySelector('.demo-section').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+  } catch(e) {}
+}
+
+async function dashCompress() {
+  const text = document.getElementById('dash-input').value.trim();
+  if (!text) return;
+  const rate = parseFloat(document.getElementById('dash-ratio').value);
+  const apikey = localStorage.getItem('tt_apikey');
+
+  try {
+    const r = await fetch('/transfer/compress', {
+      method: 'POST',
+      headers: {'X-API-Key': apikey, 'Content-Type':'application/json'},
+      body: JSON.stringify({text, rate}),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      const result = document.getElementById('dash-result');
+      result.style.display = 'block';
+      result.innerHTML = `<div style="color:var(--accent);margin-bottom:8px">✓ ${d.metrics.savings_percent}% saved (${d.metrics.compression_ratio})</div><div style="color:var(--text)">${d.compressed_text}</div>`;
+    } else {
+      toast(d.detail || 'Compression failed', 'error');
+    }
+  } catch(e) { toast('API error', 'error'); }
+}
+
+function copyApiKey() {
+  const key = localStorage.getItem('tt_apikey');
+  if (key) { navigator.clipboard.writeText(key); toast('API key copied!', 'success'); }
+}
+
+async function rotateKey() {
+  const token = localStorage.getItem('tt_token');
+  const r = await fetch('/transfer/auth/rotate-key', { method:'POST', headers:{'Authorization':'Bearer '+token} });
+  const d = await r.json();
+  if (r.ok) {
+    localStorage.setItem('tt_apikey', d.api_key);
+    document.getElementById('d-apikey').textContent = d.api_key;
+    toast('API key rotated!', 'success');
+  }
+}
+
+// ── Toast ──
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function showMsg(el, msg, type) {
+  el.textContent = msg;
+  el.className = `modal-msg ${type}`;
+  el.style.display = 'block';
+}
+
+// Check login on load
+if (localStorage.getItem('tt_token')) loadDashboard();
+
+// Close modal on backdrop click
+document.getElementById('auth-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// Verify email page
+if (window.location.search.includes('token=')) {
+  const token = new URLSearchParams(window.location.search).get('token');
+  fetch('/transfer/auth/verify?token=' + token)
+    .then(r => r.json())
+    .then(d => {
+      if (d.api_key) {
+        localStorage.setItem('tt_apikey', d.api_key);
+        toast('✓ Email verified! API key sent to your email.', 'success');
+        setTimeout(() => { window.history.replaceState({}, '', '/'); loadDashboard(); }, 1500);
+      }
+    });
+}
+</script>
+</body>
+</html>

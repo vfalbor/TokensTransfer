@@ -1,0 +1,14 @@
+fastapi==0.135.2
+uvicorn[standard]==0.42.0
+sqlalchemy==2.0.48
+aiosqlite==0.22.1
+python-jose[cryptography]==3.5.0
+passlib[bcrypt]==1.7.4
+python-dotenv==1.2.2
+aiosmtplib==5.1.0
+tiktoken==0.12.0
+httpx==0.28.1
+pydantic-settings==2.13.1
+# LLMLingua-2 (install separately due to torch size)
+# llmlingua
+# torch (CPU only)
