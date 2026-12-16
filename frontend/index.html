@@ -276,6 +276,84 @@
     .toast.success { border-color: var(--accent); }
     .toast.error { border-color: var(--red); }
   </style>
+
+<script>
+// ── TokensTree SSO ─────────────────────────────────────────────────────────
+(function() {
+  function getTTToken() {
+    try {
+      const raw = sessionStorage.getItem('tt-auth');
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      return data?.state?.accessToken || null;
+    } catch(e) { return null; }
+  }
+
+  function getTTUser() {
+    try {
+      const raw = sessionStorage.getItem('tt-auth');
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      return data?.state?.user || null;
+    } catch(e) { return null; }
+  }
+
+  window.getTTToken = getTTToken;
+  window.getTTUser  = getTTUser;
+
+  // Override fetch to inject TT token if no Authorization header
+  const _fetch = window.fetch;
+  window.fetch = function(url, opts) {
+    opts = opts || {};
+    if (typeof url === 'string' && (url.startsWith('/') && !url.startsWith('//'))) {
+      const token = getTTToken();
+      if (token) {
+        opts.headers = opts.headers || {};
+        if (!opts.headers['Authorization'] && !opts.headers['authorization'] && !opts.headers['X-API-Key']) {
+          opts.headers['Authorization'] = 'Bearer ' + token;
+        }
+      }
+    }
+    return _fetch(url, opts);
+  };
+
+  // Check SSO on page load
+  document.addEventListener('DOMContentLoaded', function() {
+    const token = getTTToken();
+    const user  = getTTUser();
+    if (token && user) {
+      // User is logged into tokenstree — validate token silently
+      fetch('/auth/me', { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (data) {
+            window._ssoUser = data;
+            // Update UI to show logged-in state
+            const loginBtns = document.querySelectorAll('[onclick*="openModal('login'"], [onclick*="openModal('register'"]');
+            loginBtns.forEach(btn => { btn.style.display = 'none'; });
+            // Show user badge
+            const nav = document.querySelector('nav .nav-right, nav div[style*="flex"]');
+            if (nav) {
+              const badge = document.createElement('div');
+              badge.innerHTML = '<span style="color:#4ade80;font-size:13px;font-weight:600">✓ ' + (user.handle || user.display_name || 'Connected') + '</span>';
+              nav.prepend(badge);
+            }
+            // Store api_key if returned
+            if (data.api_key) {
+              window._apiKey = data.api_key;
+              // Pre-fill any api key display fields
+              document.querySelectorAll('.api-key-display, #api-key-value').forEach(el => {
+                el.textContent = data.api_key;
+              });
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  });
+})();
+</script>
+
 </head>
 <body>
 
@@ -288,7 +366,7 @@
     <div class="nav-links">
       <a href="#demo">Demo</a>
       <a href="#pipeline">Pipeline</a>
-      <a href="/transfer/api/docs">API Docs</a>
+      <a href="/api/docs">API Docs</a>
     </div>
     <div style="display:flex;gap:8px">
       <button class="btn btn-ghost" onclick="openModal('login')">Sign in</button>
@@ -300,36 +378,36 @@
 <!-- Hero -->
 <section class="hero">
   <div class="container">
-    <div class="hero-badge"><span class="dot"></span> Powered by LLMLingua-2 · MIT Licensed</div>
-    <h1>Stop paying for<br><span class="grad">tokens you don't need</span></h1>
+    <div class="hero-badge"><span class="dot"></span> LLMLingua-2 · Microsoft Research · MIT</div>
+    <h1>Cut your LLM bill by<br><span class="grad">up to 95%</span></h1>
     <p class="hero-sub">
-      Compress LLM prompts by up to 95% with semantic compression.
-      Your agents pay less. Your users notice nothing.
+      Drop-in API that compresses prompts with LLMLingua-2 before they hit OpenAI, Anthropic or Gemini.
+      Same outputs. Fraction of the tokens. 3 lines of code.
     </p>
     <div class="hero-cta">
-      <button class="btn btn-primary btn-lg" onclick="openModal('register')">
-        ⚡ Get Free API Key
-      </button>
-      <a href="#demo" class="btn btn-ghost btn-lg">See it live →</a>
+      <a href="#demo" class="btn btn-primary btn-lg">
+        ⚡ Try it now — no signup
+      </a>
+      <button class="btn btn-ghost btn-lg" onclick="openModal('register')">Get free API key →</button>
     </div>
 
-    <!-- Stat bar -->
+    <!-- Stat bar: product facts (not runtime metrics) -->
     <div class="stat-bar">
       <div class="stat-item">
-        <div class="stat-num green" id="stat-saved">0</div>
-        <div class="stat-label">Tokens Saved</div>
+        <div class="stat-num green">95%</div>
+        <div class="stat-label">Max compression</div>
       </div>
       <div class="stat-item">
-        <div class="stat-num blue" id="stat-ratio">—</div>
-        <div class="stat-label">Avg Compression</div>
+        <div class="stat-num blue">200–500ms</div>
+        <div class="stat-label">Typical latency</div>
       </div>
       <div class="stat-item">
-        <div class="stat-num yellow" id="stat-cost">$0</div>
-        <div class="stat-label">Est. Cost Saved</div>
+        <div class="stat-num yellow">No GPU</div>
+        <div class="stat-label">CPU-native (BERT)</div>
       </div>
       <div class="stat-item">
-        <div class="stat-num" id="stat-users">0</div>
-        <div class="stat-label">Active Users</div>
+        <div class="stat-num">MIT</div>
+        <div class="stat-label">Open-source engine</div>
       </div>
     </div>
   </div>
@@ -651,7 +729,7 @@ response = openai.chat.completions.create(
 
     <div style="display:flex;gap:12px;margin-top:24px;flex-wrap:wrap">
       <button class="btn btn-primary" onclick="openModal('register')">Get your API key →</button>
-      <a href="/transfer/api/docs" class="btn btn-ghost">API Reference</a>
+      <a href="/api/docs" class="btn btn-ghost">API Reference</a>
     </div>
   </div>
 </section>
@@ -726,6 +804,11 @@ response = openai.chat.completions.create(
     <div id="form-register">
       <h3>Create your account</h3>
       <p class="modal-sub">Get your free API key in 60 seconds.</p>
+      <a href="/auth/google" class="btn" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#333;border:1px solid #ddd;margin-bottom:16px;font-weight:600;padding:10px;text-decoration:none">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M44.5 20H24v8.5h11.8C34.7 33.9 30.1 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.5-4z"/></svg>
+        Continue with Google
+      </a>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px"><hr style="flex:1;border-color:#e5e7eb"><span style="color:#9ca3af;font-size:12px">or</span><hr style="flex:1;border-color:#e5e7eb"></div>
       <div class="form-group"><label>Email</label><input type="email" id="reg-email" placeholder="you@company.com" /></div>
       <div class="form-group"><label>Username</label><input type="text" id="reg-username" placeholder="your_handle" /></div>
       <div class="form-group"><label>Password</label><input type="password" id="reg-password" placeholder="••••••••" /></div>
@@ -737,6 +820,11 @@ response = openai.chat.completions.create(
     <div id="form-login" style="display:none">
       <h3>Welcome back</h3>
       <p class="modal-sub">Sign in to your dashboard.</p>
+      <a href="/auth/google" class="btn" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#333;border:1px solid #ddd;margin-bottom:16px;font-weight:600;padding:10px;text-decoration:none">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M44.5 20H24v8.5h11.8C34.7 33.9 30.1 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.5-4z"/></svg>
+        Continue with Google
+      </a>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px"><hr style="flex:1;border-color:#e5e7eb"><span style="color:#9ca3af;font-size:12px">or</span><hr style="flex:1;border-color:#e5e7eb"></div>
       <div class="form-group"><label>Email</label><input type="email" id="login-email" placeholder="you@company.com" /></div>
       <div class="form-group"><label>Password</label><input type="password" id="login-password" placeholder="••••••••" /></div>
       <button class="btn btn-primary" style="width:100%" onclick="login()">Sign in →</button>
@@ -750,6 +838,7 @@ response = openai.chat.completions.create(
 
 <script>
 const API = '';  // same origin
+
 
 // ── Canvas particle background ──
 const canvas = document.getElementById('bg-canvas');
@@ -787,18 +876,7 @@ function drawParticles() {
 }
 drawParticles();
 
-// ── Load global stats ──
-async function loadStats() {
-  try {
-    const r = await fetch('/transfer/stats/global');
-    const d = await r.json();
-    document.getElementById('stat-saved').textContent = fmtNum(d.total_tokens_saved);
-    document.getElementById('stat-ratio').textContent = d.avg_compression_ratio;
-    document.getElementById('stat-cost').textContent = '$' + d.estimated_cost_saved_usd.toLocaleString();
-    document.getElementById('stat-users').textContent = d.users;
-  } catch(e) {}
-}
-loadStats();
+// Stat bar now shows product facts; no runtime population.
 
 function fmtNum(n) {
   if (n >= 1e9) return (n/1e9).toFixed(1) + 'B';
@@ -821,7 +899,7 @@ updateTokenCount();
 
 async function runDemo() {
   const text = demoInput.value.trim();
-  if (!text) { toast('Enter some text to compress', 'error'); return; }
+  if (!text || text.length < 10) { toast('Enter at least 10 characters to compress', 'error'); return; }
   const ratio = parseFloat(document.getElementById('demo-ratio').value);
   const btn = document.getElementById('demo-btn');
   btn.disabled = true; btn.textContent = 'Compressing...';
@@ -830,7 +908,7 @@ async function runDemo() {
   if (apiKey) {
     // Real compression via API
     try {
-      const r = await fetch('/transfer/compress', {
+      const r = await fetch('/compress', {
         method: 'POST',
         headers: {'Content-Type':'application/json', 'X-API-Key': apiKey},
         body: JSON.stringify({text, rate: ratio})
@@ -849,7 +927,7 @@ async function runDemo() {
   } else {
     // Real compression via public demo endpoint (no auth, rate-limited)
     try {
-      const r = await fetch('/transfer/compress/demo', {
+      const r = await fetch('/compress/demo', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({text, rate: ratio})
@@ -924,13 +1002,13 @@ async function register() {
   }
 
   try {
-    const r = await fetch('/transfer/auth/register', {
+    const r = await fetch('/auth/register', {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({email, username, password}),
     });
     const d = await r.json();
     if (r.ok) {
-      showMsg(msg, '✓ Check your email to verify your account and get your API key!', 'success');
+      showMsg(msg, '✓ Registration successful! Sign in now to get your API key.', 'success');
     } else {
       const errMsg1 = Array.isArray(d.detail) ? d.detail.map(e=>e.msg||e.message||JSON.stringify(e)).join(', ') : (d.detail || 'Registration failed'); showMsg(msg, errMsg1, 'error');
     }
@@ -943,7 +1021,7 @@ async function login() {
   const msg = document.getElementById('login-msg');
 
   try {
-    const r = await fetch('/transfer/auth/login', {
+    const r = await fetch('/auth/login', {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({email, password}),
     });
@@ -967,25 +1045,7 @@ function logout() {
 }
 
 async function loadDashboard() {
-  const token = localStorage.getItem('tt_token');
-  if (!token) return;
-
-  try {
-    const r = await fetch('/transfer/auth/me', { headers: {'Authorization':'Bearer '+token} });
-    if (!r.ok) { logout(); return; }
-    const d = await r.json();
-
-    document.getElementById('dash-welcome').textContent = `Welcome back, ${d.username} · ${d.plan} plan`;
-    document.getElementById('d-requests').textContent = d.stats.total_requests.toLocaleString();
-    document.getElementById('d-original').textContent = fmtNum(d.stats.tokens_original);
-    document.getElementById('d-saved').textContent = fmtNum(d.stats.tokens_saved);
-    document.getElementById('d-pct').textContent = d.stats.savings_percent + '%';
-    document.getElementById('d-apikey').textContent = d.api_key || 'Not set';
-
-    document.querySelector('.hero').style.display = 'none';
-    document.querySelector('.demo-section').style.display = 'none';
-    document.getElementById('dashboard').style.display = 'block';
-  } catch(e) {}
+  window.location.href = '/dashboard.html';
 }
 
 async function dashCompress() {
@@ -995,7 +1055,7 @@ async function dashCompress() {
   const apikey = localStorage.getItem('tt_apikey');
 
   try {
-    const r = await fetch('/transfer/compress', {
+    const r = await fetch('/compress', {
       method: 'POST',
       headers: {'X-API-Key': apikey, 'Content-Type':'application/json'},
       body: JSON.stringify({text, rate}),
@@ -1018,7 +1078,7 @@ function copyApiKey() {
 
 async function rotateKey() {
   const token = localStorage.getItem('tt_token');
-  const r = await fetch('/transfer/auth/rotate-key', { method:'POST', headers:{'Authorization':'Bearer '+token} });
+  const r = await fetch('/auth/rotate-key', { method:'POST', headers:{'Authorization':'Bearer '+token} });
   const d = await r.json();
   if (r.ok) {
     localStorage.setItem('tt_apikey', d.api_key);
@@ -1049,19 +1109,41 @@ document.getElementById('auth-modal').addEventListener('click', function(e) {
   if (e.target === this) closeModal();
 });
 
-// Verify email page
+// Handle ?token= in URL
 if (window.location.search.includes('token=')) {
-  const token = new URLSearchParams(window.location.search).get('token');
-  fetch('/transfer/auth/verify?token=' + token)
-    .then(r => r.json())
-    .then(d => {
-      if (d.api_key) {
-        localStorage.setItem('tt_apikey', d.api_key);
-        toast('✓ Email verified! API key sent to your email.', 'success');
-        setTimeout(() => { window.history.replaceState({}, '', '/'); loadDashboard(); }, 1500);
-      }
-    });
+  const p = new URLSearchParams(window.location.search);
+  const token = p.get('token');
+  const key = p.get('key');
+  if (key) {
+    // Google OAuth callback — store and reload cleanly
+    localStorage.setItem('tt_token', token);
+    localStorage.setItem('tt_apikey', key);
+    window.location.replace('/');
+  } else {
+    // Email verification token
+    fetch('/auth/verify?token=' + token)
+      .then(r => r.json())
+      .then(d => {
+        if (d.api_key) {
+          localStorage.setItem('tt_apikey', d.api_key);
+          toast('✓ Email verified! API key sent to your email.', 'success');
+          setTimeout(() => { window.history.replaceState({}, '', '/'); loadDashboard(); }, 1500);
+        }
+      });
+  }
 }
 </script>
+
+<script>
+function openModalSafe(type) {
+  const token = typeof getTTToken === 'function' ? getTTToken() : null;
+  if (!token) {
+    window.location.href = '/login?next=' + encodeURIComponent(window.location.href);
+    return;
+  }
+  if (typeof openModal === 'function') openModal(type);
+}
+</script>
+
 </body>
 </html>

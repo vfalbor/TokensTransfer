@@ -40,6 +40,8 @@ class User(Base):
     total_tokens_compressed = Column(Integer, default=0)
     total_tokens_saved = Column(Integer, default=0)
 
+    google_id = Column(String(64), unique=True, nullable=True, index=True)
+    tokenstree_id = Column(String(64), unique=True, nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

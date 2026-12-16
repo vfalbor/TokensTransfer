@@ -15,6 +15,8 @@ logger = logging.getLogger("tokenstransfer.compressor")
 _compressor = None
 _model_loading = False
 _model_failed = False
+_model_failed_at = 0.0
+_RETRY_COOLDOWN_S = 600  # re-probe the model 10 min after a failed load
 
 _enc = None
 
@@ -32,7 +34,11 @@ def count_tokens(text: str) -> int:
 
 def _load_model():
     """Lazy-load LLMLingua-2 model on first use."""
-    global _compressor, _model_loading, _model_failed
+    global _compressor, _model_loading, _model_failed, _model_failed_at
+    if _model_failed and (time.monotonic() - _model_failed_at) >= _RETRY_COOLDOWN_S:
+        # Environment problems (missing deps, memory pressure) can heal between
+        # boots; a permanent flag turned one bad load into a 5-day outage once.
+        _model_failed = False
     if _compressor is not None or _model_failed:
         return _compressor
 
@@ -59,6 +65,7 @@ def _load_model():
     except Exception as e:
         logger.error(f"Failed to load LLMLingua-2 model: {e}")
         _model_failed = True
+        _model_failed_at = time.monotonic()
     finally:
         _model_loading = False
 
@@ -90,11 +97,14 @@ def compress_text(
     compressor = _load_model()
 
     if compressor is None:
-        # Fallback: simple truncation by sentences
-        logger.warning("LLMLingua-2 unavailable, using sentence-boundary fallback")
-        compressed = _fallback_compress(text, target_token)
-        tokens_compressed = count_tokens(compressed)
-        method = "fallback_truncation"
+        # Fallback: PASS-THROUGH. Truncation held the token budget by silently
+        # discarding trailing content -- a broken contract. Returning the input
+        # unchanged costs the caller tokens but never meaning; callers can read
+        # `method` and decide.
+        logger.warning("LLMLingua-2 unavailable, passing text through unchanged")
+        compressed = text
+        tokens_compressed = tokens_original
+        method = "passthrough_fallback"
     else:
         try:
             if rate is not None:

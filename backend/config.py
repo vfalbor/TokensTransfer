@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     # Security
     secret_key: str = "CHANGE_ME_generate_with_openssl_rand_hex_32"
     algorithm: str = "HS256"
+    tt_jwt_secret: str = ""  # clave JWT de TokensTree para el SSO (TT_JWT_SECRET)
     access_token_expire_minutes: int = 10080  # 7 days
 
     # Database
@@ -40,6 +41,11 @@ class Settings(BaseSettings):
     # TokenTranslation integration (sibling service on this node)
     translation_api_url: str = "http://127.0.0.1:8080"
     translation_api_key: str = ""
+
+    # Google OAuth
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "https://transfer.tokenstree.com/auth/google/callback"
 
     # Rate limiting
     rate_limit: str = "60/minute"

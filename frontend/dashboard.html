@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TokensTransfer — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0e14; --card: #111827; --surface: #1a2233;
+      --border: rgba(255,255,255,0.08); --text: #f1f5f9;
+      --muted: #94a3b8; --accent: #4ade80; --blue: #60a5fa;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; min-height: 100vh; }
+    nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: rgba(10,14,20,0.95); border-bottom: 1px solid var(--border); padding: 0 24px; height: 52px; display: flex; align-items: center; justify-content: space-between; }
+    .logo { font-weight: 800; font-size: 16px; color: var(--accent); }
+    .container { max-width: 900px; margin: 0 auto; padding: 80px 24px 40px; }
+    .btn { padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 600; transition: all .2s; }
+    .btn:hover { background: var(--surface); }
+    .btn-primary { background: var(--accent); color: #000; border-color: var(--accent); }
+    .btn-ghost { color: var(--muted); }
+    .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .dash-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .dash-card .label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+    .dash-card .value { font-size: 28px; font-weight: 800; }
+    .dash-card .value.blue { color: var(--blue); }
+    .dash-card .value.green { color: var(--accent); }
+    .api-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+    .api-key-display { font-family: monospace; font-size: 13px; background: var(--surface); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border); word-break: break-all; color: var(--accent); }
+    .compress-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    textarea { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: inherit; font-size: 14px; padding: 12px; resize: vertical; min-height: 120px; }
+    select { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: inherit; font-size: 14px; padding: 8px 12px; }
+    .result-box { display: none; margin-top: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; font-family: monospace; font-size: 13px; }
+    .loading { text-align: center; padding: 60px; color: var(--muted); }
+    .toast { position: fixed; bottom: 24px; right: 24px; background: var(--card); border: 1px solid var(--accent); border-radius: 8px; padding: 12px 20px; font-size: 14px; font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 999; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">⚡ TokensTransfer</div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <span style="color:var(--muted);font-size:13px" id="nav-user"></span>
+    <a href="/" class="btn btn-ghost" style="font-size:13px">← Home</a>
+    <button class="btn btn-ghost" style="font-size:13px" onclick="logout()">Sign out</button>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="loading" id="loading">Loading dashboard…</div>
+
+  <div id="dash-content" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+      <div>
+        <h2 style="font-size:24px;font-weight:800">Dashboard</h2>
+        <p style="color:var(--muted);font-size:14px" id="dash-welcome">Welcome back</p>
+      </div>
+    </div>
+
+    <div class="dash-grid">
+      <div class="dash-card"><div class="label">Total Requests</div><div class="value blue" id="d-requests">0</div></div>
+      <div class="dash-card"><div class="label">Tokens Original</div><div class="value" id="d-original">0</div></div>
+      <div class="dash-card"><div class="label">Tokens Saved</div><div class="value green" id="d-saved">0</div></div>
+      <div class="dash-card"><div class="label">Savings Rate</div><div class="value green" id="d-pct">0%</div></div>
+    </div>
+
+    <div class="api-box">
+      <div style="font-weight:700;margin-bottom:8px">Your API Key</div>
+      <div class="api-key-display" id="d-apikey">—</div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn btn-ghost" style="font-size:13px" onclick="copyApiKey()">Copy key</button>
+        <button class="btn btn-ghost" style="font-size:13px" onclick="rotateKey()">Rotate key</button>
+      </div>
+    </div>
+
+    <div class="compress-box">
+      <div style="font-weight:700;margin-bottom:16px">Quick Compress</div>
+      <textarea id="dash-input" placeholder="Paste prompt to compress..."></textarea>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <select id="dash-ratio">
+          <option value="0.5">50% compression</option>
+          <option value="0.3" selected>70% compression</option>
+          <option value="0.2">80% compression</option>
+        </select>
+        <button class="btn btn-primary" onclick="dashCompress()">Compress →</button>
+      </div>
+      <div class="result-box" id="dash-result"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// Handle OAuth redirect params
+const urlP = new URLSearchParams(window.location.search);
+if (urlP.get('token')) {
+  localStorage.setItem('tt_token', urlP.get('token'));
+  localStorage.setItem('tt_apikey', urlP.get('key') || '');
+  window.history.replaceState({}, '', '/dashboard.html');
+}
+
+function fmtNum(n) {
+  if (n >= 1e9) return (n/1e9).toFixed(1) + 'B';
+  if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1) + 'K';
+  return n;
+}
+
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + type + ' show';
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function logout() {
+  localStorage.removeItem('tt_token');
+  localStorage.removeItem('tt_apikey');
+  window.location.href = '/';
+}
+
+function copyApiKey() {
+  const key = localStorage.getItem('tt_apikey');
+  if (key) { navigator.clipboard.writeText(key); toast('API key copied!'); }
+}
+
+async function rotateKey() {
+  const token = localStorage.getItem('tt_token');
+  const r = await fetch('/auth/rotate-key', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
+  const d = await r.json();
+  if (r.ok) {
+    localStorage.setItem('tt_apikey', d.api_key);
+    document.getElementById('d-apikey').textContent = d.api_key;
+    toast('API key rotated!');
+  }
+}
+
+async function dashCompress() {
+  const text = document.getElementById('dash-input').value.trim();
+  if (!text) return;
+  const rate = parseFloat(document.getElementById('dash-ratio').value);
+  const apikey = localStorage.getItem('tt_apikey');
+  const r = await fetch('/compress', {
+    method: 'POST',
+    headers: { 'X-API-Key': apikey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, rate }),
+  });
+  const d = await r.json();
+  const result = document.getElementById('dash-result');
+  result.style.display = 'block';
+  if (r.ok) {
+    result.innerHTML = '<div style="color:var(--accent);margin-bottom:8px">✓ ' + d.metrics.savings_percent + '% saved</div><div style="color:var(--text)">' + d.compressed_text + '</div>';
+  } else {
+    result.innerHTML = '<div style="color:var(--red)">' + (d.detail || 'Error') + '</div>';
+  }
+}
+
+// Load dashboard data
+(async function() {
+  const token = localStorage.getItem('tt_token');
+  if (!token) { window.location.href = '/'; return; }
+
+  const r = await fetch('/auth/me', { headers: { 'Authorization': 'Bearer ' + token } });
+  if (!r.ok) { localStorage.removeItem('tt_token'); window.location.href = '/'; return; }
+  const d = await r.json();
+
+  document.getElementById('dash-welcome').textContent = 'Welcome back, ' + d.username + ' · ' + d.plan + ' plan';
+  document.getElementById('nav-user').textContent = d.username;
+  document.getElementById('d-requests').textContent = d.stats.total_requests.toLocaleString();
+  document.getElementById('d-original').textContent = fmtNum(d.stats.tokens_original);
+  document.getElementById('d-saved').textContent = fmtNum(d.stats.tokens_saved);
+  document.getElementById('d-pct').textContent = d.stats.savings_percent + '%';
+  document.getElementById('d-apikey').textContent = d.api_key || 'Not set';
+  localStorage.setItem('tt_apikey', d.api_key || '');
+
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('dash-content').style.display = 'block';
+})();
+</script>
+</body>
+</html>

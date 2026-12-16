@@ -1,14 +1,17 @@
 """
 TokensTransfer — Auth routes
-POST /auth/register   → sends verification email
-GET  /auth/verify     → activates account, sends API key
-POST /auth/login      → returns JWT
-GET  /auth/me         → current user
-POST /auth/rotate-key → regenerate API key
+POST /auth/register        → sends verification email
+GET  /auth/verify          → activates account, sends API key
+POST /auth/login           → returns JWT
+GET  /auth/google          → Google OAuth redirect
+GET  /auth/google/callback → Google OAuth callback
+GET  /auth/me              → current user
+POST /auth/rotate-key      → regenerate API key
 """
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -17,6 +20,7 @@ from auth import (
     hash_password, verify_password, create_access_token,
     get_user_by_email, get_current_user,
 )
+from config import settings
 from database import User, get_db, generate_api_key, generate_verification_token
 from services.email_service import send_verification_email, send_api_key_email
 
@@ -61,18 +65,22 @@ async def register(
         username=req.username,
         hashed_password=hash_password(req.password),
         verification_token=verification_token,
-        is_active=False,
-        is_verified=False,
+        is_active=True,
+        is_verified=True,
     )
     db.add(user)
     await db.commit()
     await db.refresh(user)
 
-    bg.add_task(send_verification_email, req.email, req.username, verification_token)
+    # Generate API key immediately (no email verification required)
+    user.api_key = generate_api_key()
+    await db.commit()
+    await db.refresh(user)
 
     return {
-        "message": "Registration successful. Check your email to verify your account.",
+        "message": "Registration successful. You can now sign in.",
         "email": req.email,
+        "api_key": user.api_key,
     }
 
 
@@ -134,6 +142,91 @@ async def me(current_user: User = Depends(get_current_user)):
         },
         "created_at": current_user.created_at.isoformat(),
     }
+
+
+@router.get("/google")
+async def google_login():
+    """Redirect user to Google OAuth consent screen."""
+    if not settings.google_client_id:
+        raise HTTPException(status_code=501, detail="Google OAuth not configured")
+    import urllib.parse
+    params = {
+        "client_id": settings.google_client_id,
+        "redirect_uri": settings.google_redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "access_type": "offline",
+    }
+    url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(params)
+    return RedirectResponse(url=url)
+
+
+@router.get("/google/callback")
+async def google_callback(code: str, db: AsyncSession = Depends(get_db)):
+    """Handle Google OAuth callback, create/find user, return token."""
+    if not settings.google_client_id:
+        raise HTTPException(status_code=501, detail="Google OAuth not configured")
+    import httpx
+
+    async with httpx.AsyncClient() as client:
+        token_resp = await client.post(
+            "https://oauth2.googleapis.com/token",
+            data={
+                "code": code,
+                "client_id": settings.google_client_id,
+                "client_secret": settings.google_client_secret,
+                "redirect_uri": settings.google_redirect_uri,
+                "grant_type": "authorization_code",
+            },
+        )
+        if token_resp.status_code != 200:
+            raise HTTPException(status_code=400, detail="Google token exchange failed")
+        token_data = token_resp.json()
+
+        info_resp = await client.get(
+            "https://www.googleapis.com/oauth2/v2/userinfo",
+            headers={"Authorization": f"Bearer {token_data['access_token']}"},
+        )
+        if info_resp.status_code != 200:
+            raise HTTPException(status_code=400, detail="Failed to get Google user info")
+        google_user = info_resp.json()
+
+    google_id = google_user.get("id")
+    email = google_user.get("email")
+    name = google_user.get("name", "").replace(" ", "_").lower()[:20] or "user"
+
+    user = await db.execute(select(User).where(User.google_id == google_id))
+    user = user.scalar_one_or_none()
+    if not user:
+        user = await get_user_by_email(db, email)
+        if user:
+            user.google_id = google_id
+            user.is_active = True
+            user.is_verified = True
+        else:
+            username = name
+            base = username
+            counter = 1
+            while (await db.execute(select(User).where(User.username == username))).scalar_one_or_none():
+                username = f"{base}{counter}"
+                counter += 1
+            user = User(
+                email=email,
+                username=username,
+                hashed_password=None,
+                api_key=generate_api_key(),
+                google_id=google_id,
+                is_active=True,
+                is_verified=True,
+            )
+            db.add(user)
+    await db.commit()
+    await db.refresh(user)
+
+    access_token = create_access_token({"sub": user.email})
+    return RedirectResponse(
+        url=f"{settings.frontend_url}/dashboard.html?token={access_token}&key={user.api_key}"
+    )
 
 
 @router.post("/rotate-key")
